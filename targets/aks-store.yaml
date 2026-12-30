@@ -1,0 +1,61 @@
+# P3 - AKS Store Demo: Dockerfiles, Compose files, a Kustomize overlay and a Helm chart
+name: aks-store
+repo: https://github.com/Azure-Samples/aks-store-demo
+commit: 1d61b202d1e6dc9a78389c15e4bb9d529e5499d3
+dockerfiles:
+  - src/ai-service/Dockerfile
+  - src/makeline-service/Dockerfile
+  - src/order-service/Dockerfile
+  - src/product-service/Dockerfile
+  - src/store-admin/Dockerfile
+  - src/store-front/Dockerfile
+  - src/virtual-customer/Dockerfile
+  - src/virtual-worker/Dockerfile
+compose:
+  files: [docker-compose.yml]
+  # Needs an Azure OpenAI endpoint and key; not an IaC property, so not started at runtime
+  runtime_exclude: [ai-service]
+kubernetes:
+  sources:
+    - type: kustomize
+      path: kustomize/overlays/dev
+    # Alternative packaging of the same application: checked statically and structurally,
+    # not deployed next to the Kustomize overlay
+    - type: helm
+      path: charts/aks-store-demo
+      release_name: aks-store
+      deploy: false
+structural:
+  ignore: []
+expect:
+  services:
+    - name: store-front
+      port: 8080
+      http: {path: /, status: 200}
+    - name: store-admin
+      port: 8081
+      http: {path: /, status: 200}
+    - name: order-service
+      port: 3000
+      http: {path: /health, status: 200}
+    - name: product-service
+      port: 3002
+      http: {path: /health, status: 200}
+  connections:
+    - {from: order-service, to: rabbitmq, port: 5672}
+    - {from: makeline-service, to: rabbitmq, port: 5672}
+    - {from: makeline-service, to: documentdb, port: 10260}
+    - {from: store-front, to: order-service, port: 3000}
+    - {from: store-front, to: product-service, port: 3002}
+runtime:
+  wait_timeout_in_sec: 600
+  # The Kustomize manifests reference the published images (2.2.0); like the Compose services,
+  # they are built from the pinned commit instead
+  builds:
+    ghcr.io/azure-samples/aks-store-demo/makeline-service:2.2.0: {context: src/makeline-service}
+    ghcr.io/azure-samples/aks-store-demo/order-service:2.2.0: {context: src/order-service}
+    ghcr.io/azure-samples/aks-store-demo/product-service:2.2.0: {context: src/product-service}
+    ghcr.io/azure-samples/aks-store-demo/store-admin:2.2.0: {context: src/store-admin}
+    ghcr.io/azure-samples/aks-store-demo/store-front:2.2.0: {context: src/store-front}
+    ghcr.io/azure-samples/aks-store-demo/virtual-customer:2.2.0: {context: src/virtual-customer}
+    ghcr.io/azure-samples/aks-store-demo/virtual-worker:2.2.0: {context: src/virtual-worker}

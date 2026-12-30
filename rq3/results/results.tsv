@@ -1,0 +1,68 @@
+project	mutant	file	site	change	category	static	static_rules	structural	structural_rules	S4	S7	cohort	Hadolint	Kubeconform	KubeLinter	Checkov	Trivy	ConShifu	Union	signals
+P1	M01-kubernetes	k8s-specifications/redis-service.yaml	Service/redis	targetPort: 6379 -> 7379	configuration data	0		1	K8-02	1	NR	K8s	NA	0	0	0	0	0	0	
+P1	M02-kubernetes	k8s-specifications/redis-service.yaml	Service/redis	selector.app: redis -> redis-iacval	configuration data	0		1	K8-01	1	NR	K8s	NA	0	1	0	0	0	1	dangling-service redis
+P1	M03-kubernetes	k8s-specifications/redis-deployment.yaml	Deployment/redis/redis	containerPort: 6379 -> 7379	configuration data	0		1	K8-02	1	NR	K8s	NA	0	0	0	0	0	0	
+P1	M04-compose	docker-compose.yml	services.vote	ports: 8080:80 -> 8080:1080	configuration data	0		1	X-01	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P1	M06-compose	docker-compose.yml	services.redis	ports: + 8080:80 (host port of services.vote)	configuration data	0		1	CO-02 X-01	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P1	M07-compose	docker-compose.yml	services.redis	image: redis:alpine -> redis:latest	dependency	0		1	CO-04	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P1	M07-kubernetes	k8s-specifications/redis-deployment.yaml	Deployment/redis/redis	image: redis:alpine -> redis:latest	dependency	0		1	K8-04	1	NR	K8s	NA	0	1	1	1	0	1	CKV_K8S_14 Deployment.default.redis | KSV-0013  | latest-tag redis
+P1	M08-compose	docker-compose.yml	services.redis	image: redis:alpine -> redis:iacval-missing	dependency	0		0		0	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P1	M08-kubernetes	k8s-specifications/redis-deployment.yaml	Deployment/redis/redis	image: redis:alpine -> redis:iacval-missing	dependency	0		0		0	NR	K8s	NA	0	0	0	0	0	0	
+P1	M09-compose	docker-compose.yml	services.redis	depends_on: + iacval-missing	dependency	1	compose-config	1	test_structural.py::test_parse[compose]	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P1	M10-dockerfile	vote/Dockerfile	line 2	FROM: python:3.11-slim -> python	dependency	0		1	DF-01	1	NR	DF	0	NA	NA	1	1	NA	1	CKV_DOCKER_7 0 | DS-0001 0 | DL3006 warning 0
+P1	M12-compose	docker-compose.yml	services.redis.healthcheck	test: /healthchecks/redis.sh -> ['CMD-SHELL', 'exit 1']	service	0		0		0	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P1	M13-kubernetes	k8s-specifications/redis-service.yaml	Service/redis	Service deleted	service	0		1	X-02	1	NR	K8s	NA	0	0	0	0	0	0	
+P1	M14-compose	docker-compose.yml	services.redis	healthcheck deleted	service	0		1	CO-03	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P1	M16-compose	docker-compose.yml	services.redis	privileged: true	security	0		0		0	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P1	M16-kubernetes	k8s-specifications/redis-deployment.yaml	Deployment/redis/redis	securityContext.privileged: true	security	0		0		0	NR	K8s	NA	0	1	1	1	0	1	CKV_K8S_16 Deployment.default.redis | KSV-0017  | privilege-escalation-container redis | privileged-container redis
+P1	M17-kubernetes	k8s-specifications/redis-deployment.yaml	Deployment/redis	replicas: 1 -> two	syntax	1	kubeconform	0		1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P1	M18-compose	docker-compose.yml	line 91	'volumes:' indented by one space	syntax	1	compose-config	1	test_structural.py::test_parse[compose]	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P1	M18-kubernetes	k8s-specifications/redis-deployment.yaml	line 2	'kind: Deployment' indented by one space	syntax	1	kubeconform	1	test_structural.py::test_parse[kubernetes]	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P1	M19-dockerfile	vote/Dockerfile	line 24	+ RUNN echo iacval	syntax	1	hadolint:DL1000	0		1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P2	M04-compose	docker-compose.yml	services.customers-service	ports: 8081:8081 -> 8081:9081	configuration data	0		1	X-01	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P2	M06-compose	docker-compose.yml	services.visits-service	ports: + 8081:8081 (host port of services.customers-service)	configuration data	0		1	CO-02	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P2	M07-compose	docker-compose.yml	services.tracing-server	image: openzipkin/zipkin:3.6.1 -> openzipkin/zipkin:latest	dependency	0		1	CO-04	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P2	M08-compose	docker-compose.yml	services.tracing-server	image: openzipkin/zipkin:3.6.1 -> openzipkin/zipkin:iacval-missing	dependency	0		0		0	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P2	M09-compose	docker-compose.yml	services.customers-service	depends_on: + iacval-missing	dependency	1	compose-config	1	test_structural.py::test_parse[compose]	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P2	M10-dockerfile	docker/Dockerfile	line 8	FROM: eclipse-temurin:17 -> eclipse-temurin	dependency	0		1	DF-01	1	NR	DF	0	NA	NA	1	1	NA	1	CKV_DOCKER_7 0 | DS-0001 0 | DL3006 warning 0
+P2	M12-compose	docker-compose.yml	services.config-server.healthcheck	test: ['CMD', 'curl', '-fsS', 'http://localhost:8888/actuator/health'] -> ['CMD-SHELL', 'exit 1']	service	0		0		0	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P2	M14-compose	docker-compose.yml	services.config-server	healthcheck deleted	service	0		1	CO-03	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P2	M16-compose	docker-compose.yml	services.customers-service	privileged: true	security	0		0		0	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P2	M19-dockerfile	docker/Dockerfile	line 9	+ RUNN echo iacval	syntax	1	hadolint:DL1000	0		1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P3	M01-kubernetes	kustomize/base/rabbitmq.yaml	Service/rabbitmq	targetPort: 5672 -> 6672	configuration data	0		1	K8-02	1	NR	K8s	NA	0	0	0	0	0	0	
+P3	M02-kubernetes	kustomize/base/rabbitmq.yaml	Service/rabbitmq	selector.app: rabbitmq -> rabbitmq-iacval	configuration data	0		1	K8-01	1	NR	K8s	NA	0	1	0	0	0	1	dangling-service rabbitmq
+P3	M03-kubernetes	kustomize/base/rabbitmq.yaml	StatefulSet/rabbitmq/rabbitmq	containerPort: 5672 -> 6672	configuration data	0		1	K8-03	1	NR	K8s	NA	0	1	0	0	0	1	liveness-port rabbitmq | readiness-port rabbitmq | startup-port rabbitmq
+P3	M04-compose	docker-compose.yml	services.rabbitmq	ports: 15672:15672 -> 15672:16672	configuration data	0		0		0	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P3	M05-compose	docker-compose.yml	services.order-service.environment.ORDER_QUEUE_HOSTNAME	ORDER_QUEUE_HOSTNAME: rabbitmq -> rabbitmq-iacval	configuration data	0		0		0	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P3	M05-kubernetes	kustomize/base/order-service.yaml	Deployment/order-service/order-service/env/ORDER_QUEUE_HOSTNAME	ORDER_QUEUE_HOSTNAME: rabbitmq -> rabbitmq-iacval	configuration data	0		0		0	NR	K8s	NA	0	0	0	0	0	0	
+P3	M06-compose	docker-compose.yml	services.documentdb	ports: + 15672:15672 (host port of services.rabbitmq)	configuration data	0		1	CO-02	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P3	M07-compose	docker-compose.yml	services.rabbitmq	image: rabbitmq:4.3.2-management-alpine -> rabbitmq:latest	dependency	0		1	CO-04	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P3	M07-kubernetes	kustomize/base/rabbitmq.yaml	StatefulSet/rabbitmq/rabbitmq	image: rabbitmq:4.3.2-management-alpine -> rabbitmq:latest	dependency	0		1	K8-04	1	NR	K8s	NA	0	1	1	1	0	1	CKV_K8S_14 StatefulSet.default.rabbitmq | KSV-0013  | latest-tag rabbitmq
+P3	M08-compose	docker-compose.yml	services.rabbitmq	image: rabbitmq:4.3.2-management-alpine -> rabbitmq:iacval-missing	dependency	0		0		0	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P3	M08-kubernetes	kustomize/base/rabbitmq.yaml	StatefulSet/rabbitmq/rabbitmq	image: rabbitmq:4.3.2-management-alpine -> rabbitmq:iacval-missing	dependency	0		0		0	NR	K8s	NA	0	0	0	0	0	0	
+P3	M09-compose	docker-compose.yml	services.rabbitmq	depends_on: + iacval-missing	dependency	1	compose-config	1	test_structural.py::test_parse[compose]	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P3	M10-dockerfile	src/makeline-service/Dockerfile	line 17	FROM: alpine:3.22 -> alpine	dependency	0		1	DF-01	1	NR	DF	0	NA	NA	1	1	NA	1	CKV_DOCKER_7 1 | DS-0001 1 | DL3006 warning 1
+P3	M11-kubernetes	kustomize/base/rabbitmq.yaml	StatefulSet/rabbitmq/rabbitmq/readinessProbe	tcpSocket.port: 5672 -> 6672	service	0		1	K8-03	1	NR	K8s	NA	0	1	0	0	0	1	readiness-port rabbitmq
+P3	M12-compose	docker-compose.yml	services.rabbitmq.healthcheck	test: ['CMD', 'rabbitmqctl', 'status'] -> ['CMD-SHELL', 'exit 1']	service	0		0		0	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P3	M13-kubernetes	kustomize/base/rabbitmq.yaml	Service/rabbitmq	Service deleted	service	0		0		0	NR	K8s	NA	0	0	0	0	0	0	
+P3	M14-compose	docker-compose.yml	services.rabbitmq	healthcheck deleted	service	0		1	CO-03	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P3	M16-compose	docker-compose.yml	services.rabbitmq	privileged: true	security	0		0		0	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P3	M16-kubernetes	kustomize/base/rabbitmq.yaml	StatefulSet/rabbitmq/rabbitmq	securityContext.privileged: true	security	0		0		0	NR	K8s	NA	0	1	1	1	0	1	CKV_K8S_16 StatefulSet.default.rabbitmq | KSV-0017  | privilege-escalation-container rabbitmq | privileged-container rabbitmq
+P3	M17-kubernetes	kustomize/base/order-service.yaml	Deployment/order-service	replicas: 1 -> two	syntax	1	kubeconform	0		1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P3	M18-compose	docker-compose.yml	line 210	'networks:' indented by one space	syntax	1	compose-config	1	test_structural.py::test_parse[compose]	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P3	M18-kubernetes	kustomize/base/order-service.yaml	line 2	'kind: Deployment' indented by one space	syntax	1	test_static.py::test_kubeconform[kustomize:kustomize/overlays/dev]	1	test_structural.py::test_parse[kubernetes]	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P3	M19-dockerfile	src/makeline-service/Dockerfile	line 18	+ RUNN echo iacval	syntax	1	hadolint:DL1000	0		1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P4	M01-kubernetes	release/kubernetes-manifests.yaml	Service/productcatalogservice	targetPort: 3550 -> 4550	configuration data	0		1	K8-02	1	NR	K8s	NA	0	0	0	0	0	0	
+P4	M02-kubernetes	release/kubernetes-manifests.yaml	Service/productcatalogservice	selector.app: productcatalogservice -> productcatalogservice-iacval	configuration data	0		1	K8-01	1	NR	K8s	NA	0	1	0	0	0	1	dangling-service productcatalogservice
+P4	M03-kubernetes	release/kubernetes-manifests.yaml	Deployment/productcatalogservice/server	containerPort: 3550 -> 4550	configuration data	0		1	K8-03	1	NR	K8s	NA	0	1	0	0	0	1	liveness-port productcatalogservice | readiness-port productcatalogservice
+P4	M05-kubernetes	release/kubernetes-manifests.yaml	Deployment/cartservice/server/env/REDIS_ADDR	REDIS_ADDR: redis-cart:6379 -> redis-cart-iacval:6379	configuration data	0		0		0	NR	K8s	NA	0	0	0	0	0	0	
+P4	M07-kubernetes	release/kubernetes-manifests.yaml	Deployment/productcatalogservice/server	image: us-central1-docker.pkg.dev/online-boutique-ci/microservices-demo/productcatalogservice:v0.10.7 -> us-central1-docker.pkg.dev/online-boutique-ci/microservices-demo/productcatalogservice:latest	dependency	0		1	K8-04	1	NR	K8s	NA	0	1	1	1	0	1	CKV_K8S_14 Deployment.default.productcatalogservice | KSV-0013  | latest-tag productcatalogservice
+P4	M08-kubernetes	release/kubernetes-manifests.yaml	Deployment/productcatalogservice/server	image: us-central1-docker.pkg.dev/online-boutique-ci/microservices-demo/productcatalogservice:v0.10.7 -> us-central1-docker.pkg.dev/online-boutique-ci/microservices-demo/productcatalogservice:iacval-missing	dependency	0		0		0	NR	K8s	NA	0	0	0	0	0	0	
+P4	M10-dockerfile	src/adservice/Dockerfile	line 31	FROM: eclipse-temurin:25.0.5.1_2-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89 -> eclipse-temurin	dependency	0		1	DF-01	1	NR	DF	0	NA	NA	1	1	NA	1	CKV_DOCKER_7 0 | DS-0001 0 | DL3006 warning 0
+P4	M11-kubernetes	release/kubernetes-manifests.yaml	Deployment/productcatalogservice/server/readinessProbe	grpc.port: 3550 -> 4550	service	0		1	K8-03	1	NR	K8s	NA	0	1	0	0	0	1	readiness-port productcatalogservice
+P4	M13-kubernetes	release/kubernetes-manifests.yaml	Service/productcatalogservice	Service deleted	service	0		0		0	NR	K8s	NA	0	0	0	0	0	0	
+P4	M15-dockerfile	src/cartservice/src/Dockerfile	line 45	USER 1000 deleted	security	0		1	DF-03	1	NR	DF	0	NA	NA	1	1	NA	1	CKV_DOCKER_3 1 | DS-0002 1
+P4	M16-kubernetes	release/kubernetes-manifests.yaml	Deployment/productcatalogservice/server	securityContext.privileged: true	security	0		0		0	NR	K8s	NA	0	1	1	1	0	1	CKV_K8S_16 Deployment.default.productcatalogservice | KSV-0017  | privilege-escalation-container productcatalogservice | privileged-container productcatalogservice
+P4	M17-kubernetes	release/kubernetes-manifests.yaml	Deployment/productcatalogservice	replicas: 1 -> two	syntax	1	kubeconform	0		1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P4	M18-kubernetes	release/kubernetes-manifests.yaml	line 22	'kind: Deployment' indented by one space	syntax	1	kubeconform	1	test_structural.py::test_parse[kubernetes]	1	NR	outside	NA	NA	NA	NA	NA	NA	NA	
+P4	M19-dockerfile	src/adservice/Dockerfile	line 32	+ RUNN echo iacval	syntax	1	hadolint:DL1000	0		1	NR	outside	NA	NA	NA	NA	NA	NA	NA	

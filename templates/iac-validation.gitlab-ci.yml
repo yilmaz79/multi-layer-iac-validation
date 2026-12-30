@@ -1,0 +1,123 @@
+# Reusable IaC validation jobs: static, structural and runtime layers of the IaC validator as a
+# quality gate. A project includes this file and describes its IaC files in a target YAML:
+#
+#   include:
+#     - project: Nebiyilmaz79/multi-layer-iac-validation
+#       ref: main
+#       file: templates/iac-validation.gitlab-ci.yml
+#       inputs:
+#         target: .iac-validator.yaml
+#
+# The jobs validate the checkout of the pipeline (--repo-dir), so a merge request is checked
+# before its IaC changes reach the default branch. The runtime job needs a runner that allows
+# privileged containers for the docker:dind service.
+spec:
+  inputs:
+    target:
+      description: Path of the target configuration YAML; may name a CI/CD variable such as $IACVAL_TARGET.
+      default: .iac-validator.yaml
+    repo-dir:
+      description: Checkout to validate; empty clones the repo and commit of the target instead.
+      default: $CI_PROJECT_DIR
+    image:
+      description: CI image of the validator (ci/Dockerfile).
+      default: registry.gitlab.com/nebiyilmaz79/multi-layer-iac-validation/ci:latest
+    stage:
+      description: Stage of the jobs; runtime starts after static and structural passed.
+      default: test
+    job-prefix:
+      description: Prefix of the job names, to include the file more than once.
+      default: iac
+    runtime:
+      description: Whether the runtime job runs; false for targets without Compose or Kubernetes files.
+      type: boolean
+      default: true
+    allow-failure:
+      description: Whether failed jobs only warn instead of blocking the pipeline, e.g. for known findings.
+      type: boolean
+      default: false
+    changes:
+      description: Paths whose change starts the jobs in merge request and default branch pipelines.
+      type: array
+      default:
+        - "**/Dockerfile*"
+        - "**/*.dockerfile"
+        - "**/*compose*.y*ml"
+        - "**/*.yaml"
+        - "**/*.yml"
+        - "**/*.tpl"
+---
+.$[[ inputs.job-prefix ]]-validation:
+  image: $[[ inputs.image ]]
+  stage: $[[ inputs.stage ]]
+  allow_failure: $[[ inputs.allow-failure ]]
+  variables:
+    GIT_DEPTH: "1"
+    IACVAL_REPORT_DIR: $CI_PROJECT_DIR/iacval-reports
+    IACVAL_WORK_DIR: $CI_PROJECT_DIR/.iacval-work
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: $[[ inputs.changes ]]
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+      changes: $[[ inputs.changes ]]
+    - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "schedule"
+  script:
+    - IACVAL_REPO_DIR="$[[ inputs.repo-dir ]]"
+    - >-
+      iac-validator
+      --target "$[[ inputs.target ]]"
+      --layer "$IACVAL_LAYER"
+      ${IACVAL_REPO_DIR:+--repo-dir "$IACVAL_REPO_DIR"}
+      --work-dir "$IACVAL_WORK_DIR"
+      --report-dir "$IACVAL_REPORT_DIR"
+      --logpath "$IACVAL_REPORT_DIR/iac-validator.log"
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths:
+      - iacval-reports/
+    reports:
+      junit: iacval-reports/*-junit.xml
+
+$[[ inputs.job-prefix ]]-static:
+  extends: .$[[ inputs.job-prefix ]]-validation
+  needs: []
+  variables:
+    IACVAL_LAYER: static
+
+$[[ inputs.job-prefix ]]-structural:
+  extends: .$[[ inputs.job-prefix ]]-validation
+  needs: []
+  variables:
+    IACVAL_LAYER: structural
+
+# Docker-in-Docker: Compose projects and the kind cluster run in the docker service. The checkout
+# under /builds is shared with the service, so bind mounts of Compose files resolve there too.
+$[[ inputs.job-prefix ]]-runtime:
+  extends: .$[[ inputs.job-prefix ]]-validation
+  needs:
+    - $[[ inputs.job-prefix ]]-static
+    - $[[ inputs.job-prefix ]]-structural
+  services:
+    - name: docker:29.10.1-dind@sha256:637dfe00c0d4978768f4037864ecf8cb35f7a7ca6125f588fda21846f324141f
+      alias: docker
+  # Written out instead of !reference: GitLab does not interpolate inputs inside !reference,
+  # so the hidden job name cannot be referenced; keep in step with the hidden job's rules
+  rules:
+    - if: $IACVAL_RUNTIME_ENABLED == "false"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: $[[ inputs.changes ]]
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+      changes: $[[ inputs.changes ]]
+    - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "schedule"
+  variables:
+    IACVAL_LAYER: runtime
+    IACVAL_RUNTIME_ENABLED: "$[[ inputs.runtime ]]"
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: /certs
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: /certs/client
+    # The API server of the kind cluster is served on the docker service, not on localhost
+    IACVAL_KIND_API_HOST: docker
+  timeout: 1h
