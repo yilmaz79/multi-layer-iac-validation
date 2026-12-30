@@ -5,7 +5,7 @@ with pytest. It checks individual files, compares configuration across files
 and verifies running services in Docker Compose and Kubernetes. The same
 tests can run locally or as a quality gate in a GitLab CI/CD pipeline.
 
-[[_TOC_]]
+[Installation](#installation) · [Validation layers](#static-validation) · [Test reports](#test-reports) · [Fault injection evaluation](#fault-injection-evaluation) · [License](LICENSE.txt)
 
 ## Overview
 
@@ -33,7 +33,7 @@ against different repositories.
 Use Python 3.13 and Poetry. Run the following commands from a terminal.
 
 ```shell
-git clone https://gitlab.com/Nebiyilmaz79/multi-layer-iac-validation.git
+git clone https://github.com/yilmaz79/multi-layer-iac-validation.git
 cd multi-layer-iac-validation
 poetry install
 poetry run iac-validator --help
