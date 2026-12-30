@@ -1,0 +1,4 @@
+Validation Layer,Detected Mutants,MDR (%),Uniquely Detected Mutants,UDC (%)
+Static analysis,15,22.39,1,1.49
+Structural validation,39,58.21,13,19.40
+Runtime testing,47,70.15,15,22.39

@@ -1,0 +1,5 @@
+ID,Research Question,Research Dimension
+RQ1,How effective is the proposed multi-layer validation framework in detecting different categories of IaC defects?,Detection Effectiveness
+RQ2,"To what extent do static, structural, and runtime validation layers complement each other in detecting IaC defects?",Layer Complementarity
+RQ3,How do the defect detection capabilities of the proposed framework compare with and complement those of existing IaC validation tools?,Comparative Effectiveness and Complementarity
+RQ4,What is the trade-off between fault detection effectiveness and execution cost across different validation strategies of the proposed framework?,Detection–Cost Trade-off

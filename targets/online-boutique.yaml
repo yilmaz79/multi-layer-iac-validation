@@ -1,0 +1,52 @@
+# P4 - Online Boutique: Dockerfiles, plain manifests, a Kustomize base and a Helm chart; no Compose
+name: online-boutique
+repo: https://github.com/GoogleCloudPlatform/microservices-demo
+commit: a90a1c8ae12a847ede134c2c2731e7af721cd437
+dockerfiles:
+  - src/adservice/Dockerfile
+  - src/cartservice/src/Dockerfile
+  - src/checkoutservice/Dockerfile
+  - src/currencyservice/Dockerfile
+  - src/emailservice/Dockerfile
+  - src/frontend/Dockerfile
+  - src/loadgenerator/Dockerfile
+  - src/paymentservice/Dockerfile
+  - src/productcatalogservice/Dockerfile
+  - src/recommendationservice/Dockerfile
+  - src/shippingservice/Dockerfile
+  - src/shoppingassistantservice/Dockerfile
+kubernetes:
+  sources:
+    - type: plain
+      path: release/kubernetes-manifests.yaml
+    # Alternative packagings of the same application: checked statically and structurally,
+    # not deployed next to the plain release manifests
+    - type: kustomize
+      path: kustomize
+      deploy: false
+    - type: helm
+      path: helm-chart
+      release_name: online-boutique
+      deploy: false
+structural:
+  ignore: []
+expect:
+  services:
+    # Container port; the frontend Service forwards port 80 to it
+    - name: frontend
+      port: 8080
+      http: {path: /, status: 200}
+  connections:
+    - {from: frontend, to: productcatalogservice, port: 3550}
+    - {from: frontend, to: cartservice, port: 7070}
+    - {from: cartservice, to: redis-cart, port: 6379}
+    - {from: checkoutservice, to: paymentservice, port: 50051}
+runtime:
+  wait_timeout_in_sec: 900
+  # The plain release manifests use the published images (v0.10.7), pulled as they are: building
+  # the eleven services in five languages would make this target the slowest (user decision)
+  kubernetes:
+    # The containers request 1570m CPU in total; on a GitLab.com shared runner (2 vCPU) the kind
+    # node has about 1 core left after its system pods, so three Deployments were unschedulable.
+    # Scheduling only: the CPU limits and the checked ports and connections stay unchanged.
+    cpu_request_scale: 0.25

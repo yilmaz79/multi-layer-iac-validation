@@ -1,0 +1,8 @@
+# Only the files ci/Dockerfile copies are needed in the build context
+*
+!pyproject.toml
+!poetry.lock
+!poetry.toml
+!README.md
+!iac_validator/
+**/__pycache__

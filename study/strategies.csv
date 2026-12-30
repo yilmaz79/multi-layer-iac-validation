@@ -1,0 +1,8 @@
+Strategy,Validation Layers,Detected,Undetected,MDR (%)
+S1,Static,15,52,22.39
+S2,Structural,39,28,58.21
+S3,Runtime,47,20,70.15
+S4,Static + Structural,46,21,68.66
+S5,Static + Runtime,48,19,71.64
+S6,Structural + Runtime,60,7,89.55
+S7,Static + Structural + Runtime,61,6,91.04

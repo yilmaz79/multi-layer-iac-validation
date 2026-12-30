@@ -1,0 +1,146 @@
+# Pipeline of the IaC validator:
+#   build     CI image of the validator (ci/Dockerfile), pushed to the project registry
+#   test      unit tests and code quality of the validator itself
+#   validate  the validator against the target projects and its own Dockerfile (dogfooding),
+#             with the jobs of templates/iac-validation.gitlab-ci.yml
+
+stages:
+  - build
+  - test
+  - validate
+
+variables:
+  PYTHON_IMAGE: python:3.13-slim-trixie@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534
+  DOCKER_IMAGE: docker:29.10.1-cli@sha256:960ff7847fdf81be967b26b92fb38d89a2c887452d9c4e235e82b39737183967
+  DIND_IMAGE: docker:29.10.1-dind@sha256:637dfe00c0d4978768f4037864ecf8cb35f7a7ca6125f588fda21846f324141f
+  POETRY_VERSION: "2.4.1"
+  CI_IMAGE: $CI_REGISTRY_IMAGE/ci:$CI_COMMIT_SHORT_SHA
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+# Two includes of the validation template:
+#   targets-*  the target projects, cloned at their pinned commits. Their original files contain
+#              known findings (P1: DF-03, K8-04), which are reported but do not block the pipeline.
+#   self-*     dogfooding: the IaC files of this repository (ci/Dockerfile) must pass.
+include:
+  - local: templates/iac-validation.gitlab-ci.yml
+    inputs:
+      job-prefix: targets
+      target: $IACVAL_TARGET
+      repo-dir: ""
+      image: $CI_IMAGE
+      stage: validate
+      allow-failure: true
+      changes: &validator-changes
+        - ci/**/*
+        - iac_validator/**/*
+        - targets/**/*
+        - templates/**/*
+        - pyproject.toml
+        - poetry.lock
+        - .gitlab-ci.yml
+  - local: templates/iac-validation.gitlab-ci.yml
+    inputs:
+      job-prefix: self
+      target: targets/iac-validator.yaml
+      image: $CI_IMAGE
+      stage: validate
+      runtime: false
+      changes: *validator-changes
+
+build-ci-image:
+  stage: build
+  image: $DOCKER_IMAGE
+  services:
+    - name: $DIND_IMAGE
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: /certs
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: /certs/client
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker build --pull --file ci/Dockerfile --tag "$CI_IMAGE" .
+    - docker push "$CI_IMAGE"
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
+        docker tag "$CI_IMAGE" "$CI_REGISTRY_IMAGE/ci:latest"
+        docker push "$CI_REGISTRY_IMAGE/ci:latest"
+      fi
+
+unit-tests:
+  stage: test
+  image: $PYTHON_IMAGE
+  needs: []
+  variables:
+    PIP_CACHE_DIR: $CI_PROJECT_DIR/.cache/pip
+    POETRY_CACHE_DIR: $CI_PROJECT_DIR/.cache/pypoetry
+    POETRY_NO_INTERACTION: "1"
+  cache:
+    key:
+      files:
+        - poetry.lock
+    paths:
+      - .cache/
+  before_script:
+    - python -m pip install "poetry==$POETRY_VERSION"
+    - poetry install
+  script:
+    - poetry run black --check iac_validator evaluation tests
+    - poetry run isort --check-only iac_validator evaluation tests
+    - poetry run pylint iac_validator evaluation
+    - >-
+      poetry run pytest
+      --cov=iac_validator --cov-report term-missing --cov-report xml:coverage.xml
+      --junitxml=unit-tests-junit.xml
+  coverage: '/^TOTAL.+?(\d+(?:\.\d+)?%)$/'
+  artifacts:
+    when: always
+    expire_in: 30 days
+    reports:
+      junit: unit-tests-junit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+
+# One matrix entry per target project, P1-P4, in every layer
+.targets-matrix:
+  parallel:
+    matrix:
+      - IACVAL_TARGET:
+          - targets/voting-app.yaml
+          - targets/petclinic.yaml
+          - targets/aks-store.yaml
+          - targets/online-boutique.yaml
+
+targets-static:
+  parallel: !reference [.targets-matrix, parallel]
+  needs: [build-ci-image]
+
+targets-structural:
+  parallel: !reference [.targets-matrix, parallel]
+  needs: [build-ci-image]
+
+targets-runtime:
+  parallel: !reference [.targets-matrix, parallel]
+  needs: [build-ci-image, targets-static, targets-structural]
+
+self-static:
+  needs: [build-ci-image]
+
+self-structural:
+  needs: [build-ci-image]
+
+# Verify the study tables and archived diagnostics without launching third-party scanners.
+study-audit:
+  stage: test
+  image: $PYTHON_IMAGE
+  needs: []
+  script:
+    - python scripts/verify_results.py
