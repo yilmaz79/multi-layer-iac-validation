@@ -1,7 +1,0 @@
-# Dogfooding: the validator checks the IaC files of its own repository. There is no repo and
-# commit; the CI job passes its checkout with --repo-dir.
-name: iac-validator
-dockerfiles:
-  - ci/Dockerfile
-structural:
-  ignore: []
